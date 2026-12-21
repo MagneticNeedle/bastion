@@ -8,9 +8,107 @@ usage: newmachine <name> [--shell] [extra smolvm machine create args...]
 
 Mounts the current directory at /workspace.
 Override paths with SMOLVM_PI_BASE and SMOLVM_SECRETS_DIR.
+
+Per-folder egress: if ./Smolfile exists, its [network] allow_hosts,
+allow_host_patterns, allow_cidrs and allow_udp entries are added to the new
+machine with `smolvm machine update` before start. Other Smolfile keys are not
+used by newmachine. Set SMOLVM_PROJECT_SMOLFILE to another path, or to the
+empty string to disable.
 EOF
   exit 2
 }
+
+network_update_args() {
+  awk '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function strip_comment(s,    i, c, q, p, out) {
+      out = ""; q = ""; p = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (q != "") {
+          out = out c
+          if (c == q && p != "\\") q = ""
+        } else if (c == "\"" || c == "\047") {
+          q = c; out = out c
+        } else if (c == "#") {
+          break
+        } else {
+          out = out c
+        }
+        p = c
+      }
+      return out
+    }
+    function emit(key, val) {
+      if (val == "") return
+      if (key == "allow_hosts") print "--allow-host\t" val
+      else if (key == "allow_host_patterns") print "--allow-host-pattern\t" val
+      else if (key == "allow_cidrs") print "--allow-cidr\t" val
+      else if (key == "allow_udp") print "--allow-udp\t" val
+    }
+    function parse_values(s, key,    i, n, c, q, val) {
+      i = 1; n = length(s)
+      while (i <= n) {
+        c = substr(s, i, 1)
+        if (c == "\"" || c == "\047") {
+          q = c; val = ""; i++
+          while (i <= n) {
+            c = substr(s, i, 1)
+            if (q == "\"" && c == "\\" && i < n) {
+              val = val substr(s, i, 2); i += 2; continue
+            }
+            if (c == q) { i++; break }
+            val = val c; i++
+          }
+          emit(key, val)
+        } else {
+          i++
+        }
+      }
+    }
+    BEGIN {
+      split("allow_hosts allow_host_patterns allow_cidrs allow_udp", k, " ")
+      for (i in k) wanted[k[i]] = 1
+    }
+    {
+      line = strip_comment($0)
+      if (!collecting && line ~ /^[ \t]*\[[^]]*\][ \t]*$/) {
+        header = trim(line)
+        header = substr(header, 2, length(header) - 2)
+        section = header
+        key = ""
+        next
+      }
+      if (section != "network") next
+      if (!collecting) {
+        if (line ~ /^[ \t]*$/) next
+        eq = index(line, "=")
+        if (eq == 0) next
+        key = trim(substr(line, 1, eq - 1))
+        if (!(key in wanted)) { key = ""; next }
+        rest = substr(line, eq + 1)
+        br = index(rest, "[")
+        if (br == 0) { key = ""; next }
+        collecting = 1
+        buf = substr(rest, br + 1)
+      } else {
+        buf = buf "\n" line
+      }
+      end = index(buf, "]")
+      if (end > 0) {
+        parse_values(substr(buf, 1, end - 1), key)
+        collecting = 0; key = ""; buf = ""
+      }
+    }
+    END {
+      if (collecting) {
+        print "newmachine: unterminated array for [network] " key > "/dev/stderr"
+        exit 1
+      }
+    }
+  ' "$1"
+}
+
 
 name=${1:-}
 [ -n "$name" ] || usage
@@ -31,6 +129,22 @@ for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth"; do
   [ -f "$f" ] || { echo "newmachine: missing $f" >&2; exit 1; }
 done
 
+if [ "${SMOLVM_PROJECT_SMOLFILE+x}" = x ]; then
+  project_smolfile=$SMOLVM_PROJECT_SMOLFILE
+else
+  project_smolfile=$PWD/Smolfile
+fi
+
+update_args=()
+if [ -n "$project_smolfile" ] && [ -f "$project_smolfile" ]; then
+  grants=$(network_update_args "$project_smolfile")
+  if [ -n "$grants" ]; then
+    while IFS=$'\t' read -r flag value; do
+      update_args+=("$flag" "$value")
+    done <<<"$grants"
+  fi
+fi
+
 smolvm machine create --name "$name" \
   --from "$base" \
   -v "$PWD:/workspace" \
@@ -40,6 +154,10 @@ smolvm machine create --name "$name" \
   --secret-file "GITHUB_AUTH=$secrets/github-basic-auth" \
   --credential "github=GITHUB_AUTH@github.com:set-header=authorization" \
   "$@"
+
+if [ "${#update_args[@]}" -gt 0 ]; then
+  smolvm machine update --name "$name" "${update_args[@]}"
+fi
 
 smolvm machine start --name "$name"
 
