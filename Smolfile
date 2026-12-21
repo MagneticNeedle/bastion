@@ -2,6 +2,7 @@
 
 image = "node:22-bookworm-slim"
 net = true
+auto_ports = true
 cpus = 4
 memory = 2048
 
@@ -64,12 +65,14 @@ cat > /root/.pi/agent/mcp.json <<'JSON'
     "kaneo": {
       "url": "https://labs.bfportal.gg/api/mcp",
       "exposure": "codemode",
-      "description": "Kaneo task tracker: workspaces, projects, tasks, custom fields, time entries, comments, labels"
+      "description": "Kaneo task tracker: workspaces, projects, tasks, custom fields, time entries, comments, labels",
+      "oauth": { "callbackPort": 8765 }
     },
     "notion": {
       "url": "https://mcp.notion.com/mcp",
       "exposure": "codemode",
-      "description": "Search, read, and edit Notion pages, databases, and comments in your workspace"
+      "description": "Search, read, and edit Notion pages, databases, and comments in your workspace",
+      "oauth": { "callbackPort": 8765 }
     }
   }
 }
