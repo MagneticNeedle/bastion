@@ -51,7 +51,8 @@ cat > /root/.pi/agent/settings.json <<'JSON'
     "npm:pi-subagents",
     "npm:pi-code-render"
   ],
-  "hideThinkingBlock": true
+  "hideThinkingBlock": true,
+  "externalEditor": "vim"
 }
 JSON
   ''',
