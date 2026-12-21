@@ -1,0 +1,120 @@
+# vim: set ft=toml:
+
+image = "node:22-bookworm-slim"
+net = true
+cpus = 4
+memory = 2048
+
+init = [
+  "apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates ripgrep curl && rm -rf /var/lib/apt/lists/*",
+  "git config --system --add safe.directory '*'",
+  "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0",
+  "mkdir -p /root/.pi/agent/extensions",
+  "pi install npm:pi-web-access",
+  "pi install npm:@juicesharp/rpiv-ask-user-question",
+  "pi install npm:pi-impeccable",
+  "pi install npm:pi-subagents",
+  "pi install npm:pi-code-render",
+  "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh",
+  "mkdir -p /usr/local/lib/curl-impersonate && curl -fsSL https://github.com/lexiforest/curl-impersonate/releases/download/v2.4.2/curl-impersonate-v2.4.2.x86_64-linux-gnu.tar.gz | tar -xz -C /usr/local/lib/curl-impersonate && ln -sf /usr/local/lib/curl-impersonate/curl_chrome146 /usr/local/bin/curl_chrome146 && ln -sf /usr/local/lib/curl-impersonate/curl-impersonate /usr/local/bin/curl-impersonate",
+
+  '''
+cat > /root/.pi/agent/web-search.json <<'JSON'
+{
+  "tinyfishApiKey": "$TINYFISH_API_KEY",
+  "searchRouting": {
+    "providers": ["tinyfish", "exa"],
+    "fallbackOn": ["transient", "quota", "network", "invalid-response", "empty"]
+  },
+  "workflow": "auto-summary",
+  "summaryModel": "current:low",
+  "summaryInstructions": "- Prefer official docs, changelogs, and primary sources.\n- Preserve versions, dates, limits and prices verbatim.\n- Skip SEO listicles and content farms when a primary source exists.",
+  "curatorTimeoutSeconds": 60,
+  "maxInlineContentChars": 10000,
+  "fetchContent": {
+    "curl": "curl_chrome146"
+  }
+}
+   JSON
+  ''',
+
+  '''
+cat > /root/.pi/agent/settings.json <<'JSON'
+{
+  "defaultProvider": "opencode-go",
+  "defaultModel": "deepseek-v4.1-flash",
+  "defaultThinkingLevel": "high",
+  "packages": [
+    "npm:pi-web-access",
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:pi-impeccable",
+    "npm:pi-subagents",
+    "npm:pi-code-render"
+  ],
+  "hideThinkingBlock": true
+}
+JSON
+  ''',
+
+  '''
+cat > /root/.pi/agent/mcp.json <<'JSON'
+{
+  "mcpServers": {
+    "kaneo": {
+      "url": "https://labs.bfportal.gg/api/mcp",
+      "exposure": "codemode",
+      "description": "Kaneo task tracker: workspaces, projects, tasks, custom fields, time entries, comments, labels"
+    },
+    "notion": {
+      "url": "https://mcp.notion.com/mcp",
+      "exposure": "codemode",
+      "description": "Search, read, and edit Notion pages, databases, and comments in your workspace"
+    }
+  }
+}
+JSON
+  ''',
+  "git config --global user.name 'MagneticNeedle'",
+  "git config --global user.email 'solankivibhakar82@gmail.com'",
+  "git config --global gpg.format ssh",
+  "git config --global user.signingkey 'key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGOkGh4svr3iTqqqD3m480/x9m8dXVcSu3F5vR9NZ0O dev@alpha git-signing'",
+  "git config --global commit.gpgsign true",
+  "git config --global tag.gpgSign true",
+]
+
+[network]
+allow_hosts = [
+  "opencode.ai",
+  "pi.dev",
+  "labs.bfportal.gg",
+  "mcp.notion.com",
+  "exa.ai",
+  "api.search.tinyfish.ai",
+  "api.fetch.tinyfish.ai",
+  "r.jina.ai",
+  "registry.npmjs.org",
+  "registry.npmjs.com",
+  "nodejs.org",
+  "nodesource.com",
+  "pypi.org",
+  "files.pythonhosted.org",
+  "bootstrap.pypa.io",
+  "astral.sh",
+  "github.com",
+  "raw.githubusercontent.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+  "gist.githubusercontent.com",
+  "api.github.com",
+  "codeload.github.com",
+  "gh.io",
+  "ghcr.io",
+  "debian.org",
+]
+
+[dev]
+volumes = [".:/workspace"]
+workdir = "/workspace"
+
+[auth]
+ssh_agent = true

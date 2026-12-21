@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Create, start, and enter a project machine from the packed pi-base artifact.
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+usage: newmachine <name> [--no-shell] [extra smolvm machine create args...]
+
+Mounts the current directory at /workspace.
+Override paths with SMOLVM_PI_BASE and SMOLVM_SECRETS_DIR.
+EOF
+  exit 2
+}
+
+name=${1:-}
+[ -n "$name" ] || usage
+shift
+
+shell=1
+if [ "${1:-}" = "--no-shell" ]; then
+  shell=0
+  shift
+fi
+
+base=${SMOLVM_PI_BASE:-"$HOME/smolvm/pi-base.smolmachine"}
+secrets=${SMOLVM_SECRETS_DIR:-"$HOME/.config/smolvm/secrets"}
+
+for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth"; do
+  [ -f "$f" ] || { echo "newmachine: missing $f" >&2; exit 1; }
+done
+
+smolvm machine create --name "$name" \
+  --from "$base" \
+  -v "$PWD:/workspace" \
+  --ssh-agent \
+  --secret-file "OPENCODE_API_KEY=$secrets/opencode-api-key" \
+  --credential "opencode=OPENCODE_API_KEY@opencode.ai" \
+  --secret-file "GITHUB_AUTH=$secrets/github-basic-auth" \
+  --credential "github=GITHUB_AUTH@github.com:set-header=authorization" \
+  "$@"
+
+smolvm machine start --name "$name"
+
+if [ "$shell" -eq 1 ]; then
+  exec smolvm machine shell --name "$name"
+fi

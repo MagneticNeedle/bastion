@@ -1,0 +1,15 @@
+# smolvm generated cache
+.smolvm/
+
+# packed machine artifacts / launcher stubs
+pi-base
+pi-base.smolmachine
+*.smolmachine
+
+# local backups and scratch files
+backups/
+*.bak
+*.bak-*
+
+# host-side copy of config embedded in Smolfile
+web-search.json
