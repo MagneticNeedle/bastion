@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
-# Create and start a project machine from the packed pi-base artifact.
+# Create and start a project machine from a packed base artifact.
 set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-usage: newmachine <name> [--shell] [extra smolvm machine create args...]
+usage: newmachine <name> [--docker] [--shell] [extra smolvm machine create args...]
 
-Mounts the current directory at /workspace.
-Override paths with SMOLVM_PI_BASE and SMOLVM_SECRETS_DIR.
+Runs from the project directory and mounts it at /workspace in the machine.
+
+  --docker   Use docker-base.smolmachine (pi-base + Docker daemon) and attach
+             the Docker data disk volumes (/var/lib/docker, /var/lib/containerd).
+             Extra create flags pass through, e.g. --mem 3072 --storage 40.
+  --shell    Exec into the machine after starting it (default: create + start).
+  --no-shell Explicitly do not exec (the default).
 
 Per-folder egress: if ./Smolfile exists, its [network] allow_hosts,
 allow_host_patterns, allow_cidrs and allow_udp entries are added to the new
 machine with `smolvm machine update` before start. Other Smolfile keys are not
 used by newmachine. Set SMOLVM_PROJECT_SMOLFILE to another path, or to the
 empty string to disable.
+
+Override paths with SMOLVM_PI_BASE, SMOLVM_DOCKER_BASE and SMOLVM_SECRETS_DIR.
 EOF
   exit 2
 }
 
+# Print `--flag<TAB>value` pairs for the additive [network] grants in a Smolfile.
 network_update_args() {
   awk '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -109,20 +117,32 @@ network_update_args() {
   ' "$1"
 }
 
-
 name=${1:-}
 [ -n "$name" ] || usage
 shift
 
 shell=0
-if [ "${1:-}" = "--shell" ]; then
-  shell=1
+docker=0
+extra=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --docker) docker=1 ;;
+    --shell) shell=1 ;;
+    --no-shell) shell=0 ;;
+    --) shift; extra+=("$@"); break ;;
+    *) extra+=("$1") ;;
+  esac
   shift
-elif [ "${1:-}" = "--no-shell" ]; then
-  shift
+done
+
+if [ "$docker" -eq 1 ]; then
+  base=${SMOLVM_DOCKER_BASE:-"$HOME/smolvm/docker-base.smolmachine"}
+  docker_volumes=(-v /var/lib/docker -v /var/lib/containerd)
+else
+  base=${SMOLVM_PI_BASE:-"$HOME/smolvm/pi-base.smolmachine"}
+  docker_volumes=()
 fi
 
-base=${SMOLVM_PI_BASE:-"$HOME/smolvm/pi-base.smolmachine"}
 secrets=${SMOLVM_SECRETS_DIR:-"$HOME/.config/smolvm/secrets"}
 
 for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth"; do
@@ -147,13 +167,15 @@ fi
 
 smolvm machine create --name "$name" \
   --from "$base" \
+  --auto-ports \
   -v "$PWD:/workspace" \
+  "${docker_volumes[@]}" \
   --ssh-agent \
   --secret-file "OPENCODE_API_KEY=$secrets/opencode-api-key" \
   --credential "opencode=OPENCODE_API_KEY@opencode.ai" \
   --secret-file "GITHUB_AUTH=$secrets/github-basic-auth" \
   --credential "github=GITHUB_AUTH@github.com:set-header=authorization" \
-  "$@"
+  "${extra[@]}"
 
 if [ "${#update_args[@]}" -gt 0 ]; then
   smolvm machine update --name "$name" "${update_args[@]}"

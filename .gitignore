@@ -4,6 +4,7 @@
 # packed machine artifacts / launcher stubs
 pi-base
 pi-base.smolmachine
+docker-base
 *.smolmachine
 
 # local backups and scratch files

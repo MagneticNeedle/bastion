@@ -1,0 +1,103 @@
+# vim: set ft=toml:
+#
+# Docker layer for the `docker-base` pack.
+#
+# This is NOT a standalone machine definition: it layers Docker on top of the
+# packed `pi-base.smolmachine` so Docker project machines have the exact same
+# pi/node toolchain as pi-base plus a Docker daemon. Build/pack it on the host:
+#
+#   smolvm machine create --name docker-base-build \
+#     --from "$HOME/smolvm/pi-base.smolmachine" -s ./Smolfile.docker
+#   smolvm machine start --name docker-base-build
+#   smolvm machine exec --name docker-base-build -- docker --version
+#   smolvm machine stop --name docker-base-build
+#   smolvm pack create --from-vm docker-base-build --output ./docker-base
+#
+# Rebuild this whenever pi-base is rebuilt. See DOCKER.md for the full flow,
+# egress notes, ports and memory guidance.
+
+net = true
+auto_ports = true
+
+# `init` runs once, on the build machine's first start, and its result is
+# packed into docker-base. The volumes below put Docker's data on the ext4
+# disk in the build machine too; a pack does not carry disk volumes, so
+# newmachine adds them again when creating project machines (--docker).
+volumes = ["/var/lib/docker", "/var/lib/containerd"]
+
+# `init` only runs on the first start. The workload entrypoint below is what
+# starts dockerd on every machine start (the docker:dind pattern): the pack
+# carries the entrypoint, so project machines get it automatically.
+entrypoint = ["/usr/local/bin/start-dockerd"]
+
+# dockerd needs a moment to stop its containers on machine stop.
+stop_timeout = 30
+
+init = [
+  '''
+set -e
+. /etc/os-release
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian ${VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
+apt-get update
+apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+rm -rf /var/lib/apt/lists/*
+''',
+  '''
+cat > /usr/local/bin/start-dockerd <<'SH'
+#!/bin/sh
+# Runs as the machine's workload on every start. Docker's data directories are
+# disk volumes (newmachine --docker passes -v /var/lib/docker and
+# -v /var/lib/containerd), so they live on /dev/vda and survive restarts.
+exec dockerd "$@"
+SH
+chmod +x /usr/local/bin/start-dockerd
+''',
+]
+
+# A Smolfile's allow_hosts REPLACES the packed list as a unit, so this repeats
+# the pi-base hosts and adds the Docker hosts on top. This list is baked into
+# the docker-base pack and inherited by every machine created from it.
+[network]
+allow_hosts = [
+  # --- pi-base ---
+  "opencode.ai",
+  "pi.dev",
+  "labs.bfportal.gg",
+  "mcp.notion.com",
+  "exa.ai",
+  "api.search.tinyfish.ai",
+  "api.fetch.tinyfish.ai",
+  "r.jina.ai",
+  "registry.npmjs.org",
+  "registry.npmjs.com",
+  "nodejs.org",
+  "nodesource.com",
+  "pypi.org",
+  "files.pythonhosted.org",
+  "bootstrap.pypa.io",
+  "astral.sh",
+  "github.com",
+  "raw.githubusercontent.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+  "gist.githubusercontent.com",
+  "api.github.com",
+  "codeload.github.com",
+  "gh.io",
+  "ghcr.io",
+  "debian.org",
+  # --- Docker Hub + Docker apt repo (hosts cover subdomains) ---
+  # docker.io: auth.docker.io, registry-1.docker.io, index.docker.io
+  # docker.com: download.docker.com, production.cloudflare.docker.com
+  "docker.io",
+  "docker.com",
+  # Other registries some compose projects pull from; uncomment as needed.
+  # "quay.io",
+  # "gcr.io",
+  # "registry.k8s.io",
+  # "mcr.microsoft.com",
+  # "public.ecr.aws",
+]
