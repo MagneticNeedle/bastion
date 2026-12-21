@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Create, start, and enter a project machine from the packed pi-base artifact.
+# Create and start a project machine from the packed pi-base artifact.
 set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-usage: newmachine <name> [--no-shell] [extra smolvm machine create args...]
+usage: newmachine <name> [--shell] [extra smolvm machine create args...]
 
 Mounts the current directory at /workspace.
 Override paths with SMOLVM_PI_BASE and SMOLVM_SECRETS_DIR.
@@ -16,9 +16,11 @@ name=${1:-}
 [ -n "$name" ] || usage
 shift
 
-shell=1
-if [ "${1:-}" = "--no-shell" ]; then
-  shell=0
+shell=0
+if [ "${1:-}" = "--shell" ]; then
+  shell=1
+  shift
+elif [ "${1:-}" = "--no-shell" ]; then
   shift
 fi
 
