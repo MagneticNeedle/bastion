@@ -35,7 +35,7 @@ cat > /root/.pi/agent/web-search.json <<'JSON'
     "curl": "curl_chrome146"
   }
 }
-   JSON
+JSON
   ''',
 
   '''
