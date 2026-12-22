@@ -18,66 +18,6 @@ init = [
   "pi install npm:pi-code-render",
   "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh",
   "mkdir -p /usr/local/lib/curl-impersonate && curl -fsSL https://github.com/lexiforest/curl-impersonate/releases/download/v2.4.2/curl-impersonate-v2.4.2.x86_64-linux-gnu.tar.gz | tar -xz -C /usr/local/lib/curl-impersonate && ln -sf /usr/local/lib/curl-impersonate/curl_chrome146 /usr/local/bin/curl_chrome146 && ln -sf /usr/local/lib/curl-impersonate/curl-impersonate /usr/local/bin/curl-impersonate",
-
-  '''
-cat > /root/.pi/agent/web-search.json <<'JSON'
-{
-  "tinyfishApiKey": "$TINYFISH_API_KEY",
-  "searchRouting": {
-    "providers": ["tinyfish", "exa"],
-    "fallbackOn": ["transient", "quota", "network", "invalid-response", "empty"]
-  },
-  "workflow": "auto-summary",
-  "summaryModel": "current:low",
-  "summaryInstructions": "- Prefer official docs, changelogs, and primary sources.\n- Preserve versions, dates, limits and prices verbatim.\n- Skip SEO listicles and content farms when a primary source exists.",
-  "curatorTimeoutSeconds": 60,
-  "maxInlineContentChars": 10000,
-  "fetchContent": {
-    "curl": "curl_chrome146"
-  }
-}
-JSON
-  ''',
-
-  '''
-cat > /root/.pi/agent/settings.json <<'JSON'
-{
-  "defaultProvider": "opencode-go",
-  "defaultModel": "deepseek-v4.1-flash",
-  "defaultThinkingLevel": "high",
-  "packages": [
-    "npm:pi-web-access",
-    "npm:@juicesharp/rpiv-ask-user-question",
-    "npm:pi-impeccable",
-    "npm:pi-subagents",
-    "npm:pi-code-render"
-  ],
-  "hideThinkingBlock": true,
-  "externalEditor": "vim"
-}
-JSON
-  ''',
-
-  '''
-cat > /root/.pi/agent/mcp.json <<'JSON'
-{
-  "mcpServers": {
-    "kaneo": {
-      "url": "https://labs.bfportal.gg/api/mcp",
-      "exposure": "codemode",
-      "description": "Kaneo task tracker: workspaces, projects, tasks, custom fields, time entries, comments, labels",
-      "oauth": { "callbackPort": 8765 }
-    },
-    "notion": {
-      "url": "https://mcp.notion.com/mcp",
-      "exposure": "codemode",
-      "description": "Search, read, and edit Notion pages, databases, and comments in your workspace",
-      "oauth": { "callbackPort": 8765 }
-    }
-  }
-}
-JSON
-  ''',
   "git config --global user.name 'MagneticNeedle'",
   "git config --global user.email 'solankivibhakar82@gmail.com'",
   "git config --global gpg.format ssh",
