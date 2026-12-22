@@ -20,7 +20,24 @@ machine with `smolvm machine update` before start. Other Smolfile keys are not
 used by newmachine. Set SMOLVM_PROJECT_SMOLFILE to another path, or to the
 empty string to disable.
 
-Override paths with SMOLVM_PI_BASE, SMOLVM_DOCKER_BASE and SMOLVM_SECRETS_DIR.
+Pi config mounts (read-write, same absolute path in the guest):
+  $HOME/.pi/agent
+  $dotfiles/pi
+  $dotfiles/hosts/<host>/pi
+The host config must already be stowed; newmachine preflights it and fails
+with instructions to run $dotfiles/install.sh <host> instead of restowing.
+Guest writes to tracked config affect the host dotfiles working tree. Whole
+directories (themes, prompts, skills, extensions) are linked as directories;
+guest-created files there are not tracked automatically. Sessions, auth, MCP
+OAuth, npm and other unlisted state stay machine-local.
+
+Requires $HOME/.config/smolvm/secrets/{opencode-api-key,github-basic-auth,tinyfish-api-key}.
+TinyFish is passed as TINYFISH_API_KEY and scoped to api.search.tinyfish.ai and
+api.fetch.tinyfish.ai. Rotate by updating tinyfish-api-key and recreating the
+machine.
+
+Override paths with SMOLVM_PI_BASE, SMOLVM_DOCKER_BASE, SMOLVM_SECRETS_DIR,
+SMOLVM_DOTFILES_DIR and SMOLVM_DOTFILES_HOST.
 EOF
   exit 2
 }
@@ -117,6 +134,34 @@ network_update_args() {
   ' "$1"
 }
 
+link_pi_config() {
+  local name=$1 source_agent=$2
+  smolvm machine exec --name "$name" -- sh -c '
+set -eu
+src=$1
+dst=/root/.pi/agent
+required="settings.json mcp.json web-search.json"
+optional="AGENTS.md AGENTS.override.md SYSTEM.md APPEND_SYSTEM.md keybindings.json models.json"
+dirs="themes prompts skills extensions"
+
+[ -d "$src" ] || { echo "pi setup: missing $src" >&2; exit 1; }
+mkdir -p "$dst"
+for f in $required; do
+  [ -r "$src/$f" ] || { echo "pi setup: missing required $src/$f" >&2; exit 1; }
+  ln -sfn "$src/$f" "$dst/$f"
+done
+for f in $optional; do
+  [ -r "$src/$f" ] || continue
+  ln -sfn "$src/$f" "$dst/$f"
+done
+for d in $dirs; do
+  [ -d "$src/$d" ] || continue
+  rm -rf "$dst/$d"
+  ln -s "$src/$d" "$dst/$d"
+done
+' pi-setup "$source_agent"
+}
+
 name=${1:-}
 [ -n "$name" ] || usage
 shift
@@ -145,7 +190,43 @@ fi
 
 secrets=${SMOLVM_SECRETS_DIR:-"$HOME/.config/smolvm/secrets"}
 
-for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth"; do
+dotfiles=${SMOLVM_DOTFILES_DIR:-"$HOME/dotfiles"}
+[ -d "$dotfiles" ] || { echo "newmachine: dotfiles directory not found: $dotfiles" >&2; exit 1; }
+dotfiles=$(cd "$dotfiles" && pwd -P)
+
+if [ -n "${SMOLVM_DOTFILES_HOST:-}" ]; then
+  dotfiles_host=$SMOLVM_DOTFILES_HOST
+else
+  case "$(uname -s)" in
+    Darwin) dotfiles_os=mac ;;
+    Linux) dotfiles_os=linux ;;
+    *) echo "newmachine: cannot guess dotfiles host; set SMOLVM_DOTFILES_HOST" >&2; exit 1 ;;
+  esac
+  dotfiles_host="$(id -un)-$dotfiles_os"
+fi
+
+source_agent="$HOME/.pi/agent"
+host_pi="$dotfiles/hosts/$dotfiles_host/pi"
+
+pi_config_error() {
+  echo "newmachine: $1" >&2
+  cat >&2 <<EOF
+Host pi config is missing or stale. On the smolvm host run:
+  $dotfiles/install.sh $dotfiles_host
+then retry. newmachine does not restow automatically.
+EOF
+  exit 1
+}
+
+[ -r "$source_agent" ] && [ -x "$source_agent" ] || pi_config_error "missing or unreadable $source_agent"
+[ -r "$dotfiles/pi" ] && [ -x "$dotfiles/pi" ] || pi_config_error "missing or unreadable $dotfiles/pi"
+[ -r "$host_pi" ] && [ -x "$host_pi" ] || pi_config_error "missing or unreadable $host_pi"
+[ -r "$dotfiles/hosts/$dotfiles_host/shared" ] || pi_config_error "missing or unreadable $dotfiles/hosts/$dotfiles_host/shared"
+for f in settings.json mcp.json web-search.json; do
+  [ -r "$source_agent/$f" ] || pi_config_error "missing required config $source_agent/$f"
+done
+
+for f in "$base" "$secrets/opencode-api-key" "$secrets/github-basic-auth" "$secrets/tinyfish-api-key"; do
   [ -f "$f" ] || { echo "newmachine: missing $f" >&2; exit 1; }
 done
 
@@ -169,12 +250,17 @@ smolvm machine create --name "$name" \
   --from "$base" \
   --auto-ports \
   -v "$PWD:/workspace" \
+  -v "$source_agent:$source_agent" \
+  -v "$dotfiles/pi:$dotfiles/pi" \
+  -v "$host_pi:$host_pi" \
   "${docker_volumes[@]}" \
   --ssh-agent \
   --secret-file "OPENCODE_API_KEY=$secrets/opencode-api-key" \
   --credential "opencode=OPENCODE_API_KEY@opencode.ai" \
   --secret-file "GITHUB_AUTH=$secrets/github-basic-auth" \
   --credential "github=GITHUB_AUTH@github.com:set-header=authorization" \
+  --secret-file "TINYFISH_API_KEY=$secrets/tinyfish-api-key" \
+  --credential "tinyfish=TINYFISH_API_KEY@api.search.tinyfish.ai,api.fetch.tinyfish.ai" \
   "${extra[@]}"
 
 if [ "${#update_args[@]}" -gt 0 ]; then
@@ -182,6 +268,7 @@ if [ "${#update_args[@]}" -gt 0 ]; then
 fi
 
 smolvm machine start --name "$name"
+link_pi_config "$name" "$source_agent"
 
 if [ "$shell" -eq 1 ]; then
   exec smolvm machine shell --name "$name"
