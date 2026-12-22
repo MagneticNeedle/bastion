@@ -8,7 +8,8 @@ created with `newmachine <name> --docker` carry and run Docker.
 - `Smolfile` — unchanged, builds `pi-base`.
 - `Smolfile.docker` — Docker-only layer, built **on top of** `pi-base.smolmachine`.
 - `newmachine --docker` — creates from `docker-base.smolmachine` and attaches Docker's
-  two disk volumes.
+  two disk volumes. It uses the same dotfiles pi config mounts, host stow preflight,
+  post-start config links, and TinyFish credential as plain machines (see `README.md`).
 - Host Docker (`docker.service` / `docker.socket`) stays **disabled and stopped**; the
   daemon lives inside each Docker machine instead.
 
@@ -76,7 +77,8 @@ Extra create flags pass straight through, e.g.:
 newmachine <name> --docker --mem 3072 --storage 40
 ```
 
-Path overrides: `SMOLVM_PI_BASE`, `SMOLVM_DOCKER_BASE`, `SMOLVM_SECRETS_DIR`.
+Path overrides: `SMOLVM_PI_BASE`, `SMOLVM_DOCKER_BASE`, `SMOLVM_SECRETS_DIR`,
+`SMOLVM_DOTFILES_DIR`, `SMOLVM_DOTFILES_HOST`.
 
 ## Egress allowlist
 
