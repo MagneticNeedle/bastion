@@ -1,15 +1,18 @@
 # vim: set ft=toml:
 
-image = "node:22-bookworm-slim"
+image = "node:24-bookworm-slim"
 net = true
 auto_ports = true
 cpus = 4
 memory = 2048
 
 init = [
-  "apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates ripgrep curl vim fd-find && ln -sf /usr/bin/fdfind /usr/local/bin/fd && rm -rf /var/lib/apt/lists/*",
+  "DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates ripgrep curl vim fd-find && ln -sf /usr/bin/fdfind /usr/local/bin/fd && rm -rf /var/lib/apt/lists/*",
 
   "git config --system --add safe.directory '*'",
+
+  # pin npm so the bundled version can't drift with the base image tag
+  "npm i -g --no-fund --no-audit npm@12.2.3",
 
   # pi agent stuff
   "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0",
@@ -18,7 +21,7 @@ init = [
   "pi install npm:@juicesharp/rpiv-ask-user-question",
   "pi install npm:pi-impeccable",
   "pi install npm:pi-subagents",
-  "pi install npm:pi-code-render",
+  "pi install npm:pi-better-render",
 
   # toolkits and frameworks
   "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh",
@@ -66,7 +69,6 @@ allow_hosts = [
 
 [dev]
 volumes = [".:/workspace"]
-workdir = "/workspace"
 
 [auth]
 ssh_agent = true
