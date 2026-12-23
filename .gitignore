@@ -15,3 +15,5 @@ backups/
 
 # host-side copy of config embedded in Smolfile
 web-search.json
+
+smolvm/
