@@ -60,7 +60,7 @@ what replaces `init` after a stop/start.
 
 ## Create a Docker project machine
 
-From the project directory (mounted at `/workspace`):
+From the project directory (mounted at its host absolute path):
 
 ```bash
 cd ~/projects/<project>
@@ -160,8 +160,7 @@ allowlist as everything else, so add whatever those steps fetch (e.g. `ubuntu.co
   host (30 s readiness timeout); test 3072 first. Memory on Linux/macOS is a cap, not
   a reservation.
 - Default storage disk is 20 GiB and holds Docker's volumes, images, containerd state
-  and the writable rootfs overlay (`/workspace` is the host project dir over
-  virtiofs). If pulls/builds fill it, create with `--storage 40`.
+  and the writable rootfs overlay (the project dir is over virtiofs at its host path). If pulls/builds fill it, create with `--storage 40`.
 - Disk volumes persist across `machine stop` / `machine start`; Docker images and
   build cache survive restarts, and `dockerd` starts again with the machine.
 
@@ -182,10 +181,10 @@ After `smolvm machine stop --name <name>` then `smolvm machine start --name <nam
 `df /var/lib/docker` is still `/dev/vda`. (`smolvm machine start` prints
 `Init already completed, skipping ...` — expected; the entrypoint restarts `dockerd`.)
 
-Then a real project:
+Then a real project (run from the project's host path inside the machine):
 
 ```bash
-cd /workspace
+cd ~/programming/<project>
 docker compose build
 docker compose up -d
 docker compose ps

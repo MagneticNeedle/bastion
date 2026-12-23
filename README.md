@@ -17,7 +17,7 @@ Create and start a project machine from a packed base:
 newmachine <name> [--docker] [--shell] [extra smolvm machine create args...]
 ```
 
-The project directory is mounted at `/workspace`. `--docker` uses `docker-base` and adds the Docker data volumes. Per-project additions to the packed base come from `./.smolvm/config.toml` (not the root `Smolfile`): `[network]` grants are added with `machine update`, and `[dev] volumes` (or top-level `volumes` if `[dev]` unset) are passed as `-v`; mounts whose guest path is already used by `newmachine` are skipped. `$VAR`/`${VAR}`/`$$` expand from the host environment. Unknown keys fail. Set `SMOLVM_PROJECT_CONFIG` to another path or empty to disable. See `DOCKER.md` for egress details.
+The project directory is mounted at its host absolute path, which is also the machine's workdir. `--docker` uses `docker-base` and adds the Docker data volumes. Per-project additions to the packed base come from `./.smolvm/config.toml` (not the root `Smolfile`): `[network]` grants are added with `machine update`, and `[dev] volumes` (or top-level `volumes` if `[dev]` unset) are passed as `-v`; mounts whose guest path is already used by `newmachine` are skipped. `$VAR`/`${VAR}`/`$$` expand from the host environment. Unknown keys fail. Set `SMOLVM_PROJECT_CONFIG` to another path or empty to disable. See `DOCKER.md` for egress details.
 
 ### Pi config from dotfiles
 
