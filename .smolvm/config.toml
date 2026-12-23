@@ -1,0 +1,6 @@
+# Per-project additions on top of the packed base machine, read by newmachine.
+# Supported keys: [network] grants and volumes only.
+[dev]
+volumes = [
+  "$HOME/dotfiles:/dotfiles",
+]

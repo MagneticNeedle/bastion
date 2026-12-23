@@ -1,5 +1,6 @@
-# smolvm generated cache
-.smolvm/
+# smolvm cache (project overlay config is tracked)
+.smolvm/*
+!.smolvm/config.toml
 
 # packed machine artifacts / launcher stubs
 pi-base

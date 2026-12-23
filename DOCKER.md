@@ -100,23 +100,30 @@ the list fails.
 A Smolfile's `allow_hosts` **replaces** the packed list as a unit, which is why
 `Smolfile.docker` repeats the pi-base hosts. Ways to add hosts:
 
-- **Per project folder (added by `newmachine`):** put a `Smolfile` in the
-  project directory with only the `[network]` grants you need. `newmachine`
-  reads `allow_hosts`, `allow_host_patterns`, `allow_cidrs` and `allow_udp`
-  from it and applies them additively with `smolvm machine update` before
-  `machine start`; other Smolfile keys are ignored. For example:
+- **Per project folder (added by `newmachine`):** put a `.smolvm/config.toml` in
+  the project directory with only the additions you need. `newmachine` reads
+  `[network]` `allow_hosts`, `allow_host_patterns`, `allow_cidrs` and
+  `allow_udp` and applies them additively with `smolvm machine update` before
+  `machine start`; it also reads `volumes` mounts from `[dev] volumes` (or
+  top-level `volumes` when `[dev]` has none). Unknown keys fail. For example:
 
   ```toml
   [network]
   allow_host_patterns = ["*.smolmachines.com"]
+
+  [dev]
+  volumes = ["$HOME/dotfiles:/dotfiles"]
   ```
 
   `allow_host_patterns = ["*.smolmachines.com"]` permits subdomains only;
   `allow_hosts = ["smolmachines.com"]` permits the domain and its subdomains.
-  Override the file with `SMOLVM_PROJECT_SMOLFILE=<path>` or set it empty to
+  Override the file with `SMOLVM_PROJECT_CONFIG=<path>` or set it empty to
   disable. This is a `newmachine` convention, not a built-in smolvm feature:
   smolvm itself only reads a Smolfile passed with `-s`, and a `create -s`
   Smolfile still replaces the packed allow list rather than extending it.
+- **Per project, plain smolvm:** commit a full project `Smolfile` and run
+  `smolvm machine create --name <name> -s Smolfile`; `newmachine` does not read
+  that file. Keep personal paths and identity out of a shared one.
 - **One machine, live:** `smolvm machine update --name <name> --allow-host <host>`
   (additive; applies live while the machine has an allow list).
 - **Baked in for all:** add to `Smolfile.docker`, then rebuild/repack `docker-base`.

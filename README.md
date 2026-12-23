@@ -17,7 +17,7 @@ Create and start a project machine from a packed base:
 newmachine <name> [--docker] [--shell] [extra smolvm machine create args...]
 ```
 
-The project directory is mounted at `/workspace`. `--docker` uses `docker-base` and adds the Docker data volumes. Per-folder egress grants come from `./Smolfile` (see `DOCKER.md`).
+The project directory is mounted at `/workspace`. `--docker` uses `docker-base` and adds the Docker data volumes. Per-project additions to the packed base come from `./.smolvm/config.toml` (not the root `Smolfile`): `[network]` grants are added with `machine update`, and `[dev] volumes` (or top-level `volumes` if `[dev]` unset) are passed as `-v`; mounts whose guest path is already used by `newmachine` are skipped. `$VAR`/`${VAR}`/`$$` expand from the host environment. Unknown keys fail. Set `SMOLVM_PROJECT_CONFIG` to another path or empty to disable. See `DOCKER.md` for egress details.
 
 ### Pi config from dotfiles
 
@@ -31,6 +31,8 @@ The project directory is mounted at `/workspace`. `--docker` uses `docker-base` 
 
 Only those three narrow paths are mounted; parent directories in the guest are mountpoint scaffolding. They are read-write, so guest writes to tracked config affect the host dotfiles working tree and other consumers.
 
+The host's `$HOME/.pi/agent/sessions` is also mounted at `/root/.pi/agent/sessions` (created with mode 700 if missing), so chat sessions survive recreation. Do not resume the same session in two live pi processes at once.
+
 Before creating the machine, `newmachine` preflights the host's stowed config (`$HOME/.pi/agent`, the dotfiles pi packages, and required `settings.json`, `mcp.json`, `web-search.json`). If anything is missing or stale it fails with instructions to run `$dotfiles/install.sh <host>`; it never restows automatically.
 
 After `smolvm machine start`, an idempotent `smolvm machine exec` setup links the allowlisted config from the mounted stowed tree into `/root/.pi/agent/`:
@@ -40,7 +42,7 @@ After `smolvm machine start`, an idempotent `smolvm machine exec` setup links th
 
 Absent optional files are skipped; missing required config fails loudly. The pack's placeholder `extensions/` directory is replaced by the link. Tracked edits and host restows appear after pi restart or `/reload` without rerunning guest setup. Whole-directory guest writes land in the host's stowed tree and are not automatically tracked in dotfiles.
 
-Machine-local state stays unsymlinked and is not mounted, including `sessions/`, `auth.json`, `mcp-auth.json`, `models-store.json`, `web-search-cache/`, `pi-subagents/`, `tmp/`, `npm/`, and other unlisted entries.
+Machine-local state stays unsymlinked and is not mounted, including `auth.json`, `mcp-auth.json`, `models-store.json`, `web-search-cache/`, `pi-subagents/`, `tmp/`, `npm/`, and other unlisted entries.
 
 ## Secrets
 
@@ -64,6 +66,6 @@ Secrets are attached at create time, so recreate the machine after rotating.
 
 After changing `Smolfile`, back up existing artifacts, rebuild/repack `pi-base` from `Smolfile`, then rebuild `docker-base` from the new `pi-base` (see `DOCKER.md`). Ensure `newmachine` is stowed from dotfiles (`cd ~/dotfiles && ./install.sh dev-linux`) and recreate existing machines from the new packs.
 
-Recreation is clean: sessions and MCP OAuth are not preserved. Do not restore `sessions/` or `mcp-auth.json`; repeat MCP OAuth when needed.
+Recreation is clean: sessions survive through the host sessions mount, but MCP OAuth does not. Do not restore `mcp-auth.json`; repeat MCP OAuth when needed.
 
 Path overrides: `SMOLVM_PI_BASE`, `SMOLVM_DOCKER_BASE`, `SMOLVM_SECRETS_DIR`, `SMOLVM_DOTFILES_DIR`, `SMOLVM_DOTFILES_HOST`.
