@@ -21,24 +21,23 @@ The project directory is mounted at its host absolute path, which is also the ma
 
 ### Pi config from dotfiles
 
-`newmachine` mounts three host paths read-write at the same absolute path in the guest:
+`newmachine` mounts two host paths read-write at the same absolute path in the guest:
 
 - `$HOME/.pi/agent` — the host's stowed config tree
-- `$dotfiles/pi` — the shared dotfiles stow package
-- `$dotfiles/hosts/$host/pi` — the host override package
+- `$dotfiles` — covers the shared `pi` package and the `hosts/$host/pi` override
 
 `$dotfiles` defaults to `$HOME/dotfiles` (`SMOLVM_DOTFILES_DIR` overrides it). `$host` defaults to `<user>-<os>` like `install.sh` (`SMOLVM_DOTFILES_HOST` overrides it).
 
-Only those three narrow paths are mounted; parent directories in the guest are mountpoint scaffolding. They are read-write, so guest writes to tracked config affect the host dotfiles working tree and other consumers.
+Mounting `$dotfiles` as one path instead of one mount per pi package saves virtio-fs devices: each `-v` consumes a virtio IRQ slot, and smolvm's x86_64 budget allows only a handful. The project directory is the third fixed mount. Parent directories in the guest are mountpoint scaffolding. The whole dotfiles tree is therefore visible in the guest, and mounts are read-write, so guest writes to tracked config affect the host dotfiles working tree and other consumers.
 
-The host's `$HOME/.pi/agent/sessions` is also mounted at `/root/.pi/agent/sessions` (created with mode 700 if missing), so chat sessions survive recreation. Do not resume the same session in two live pi processes at once.
+The host's `$HOME/.pi/agent/sessions` (created with mode 700 if missing) is exposed through the `$HOME/.pi/agent` mount and linked to `/root/.pi/agent/sessions` during post-start setup, so chat sessions survive recreation. Do not resume the same session in two live pi processes at once.
 
 Before creating the machine, `newmachine` preflights the host's stowed config (`$HOME/.pi/agent`, the dotfiles pi packages, and required `settings.json`, `mcp.json`, `web-search.json`). If anything is missing or stale it fails with instructions to run `$dotfiles/install.sh <host>`; it never restows automatically.
 
 After `smolvm machine start`, an idempotent `smolvm machine exec` setup links the allowlisted config from the mounted stowed tree into `/root/.pi/agent/`:
 
 - single files: `settings.json`, `mcp.json`, `web-search.json`, `AGENTS.md`, `AGENTS.override.md`, `SYSTEM.md`, `APPEND_SYSTEM.md`, `keybindings.json`, `models.json`
-- whole directories: `themes/`, `prompts/`, `skills/`, `extensions/`
+- whole directories: `themes/`, `prompts/`, `skills/`, `extensions/`, `sessions/`
 
 Absent optional files are skipped; missing required config fails loudly. The pack's placeholder `extensions/` directory is replaced by the link. Tracked edits and host restows appear after pi restart or `/reload` without rerunning guest setup. Whole-directory guest writes land in the host's stowed tree and are not automatically tracked in dotfiles.
 

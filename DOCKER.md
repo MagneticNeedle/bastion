@@ -227,6 +227,9 @@ On the smolvm host: `curl -fsS http://127.0.0.1:<port>/` (auto-ports). On the la
 - **`docker info` fails after start**: run `smolvm machine exec --name <name> -- dockerd`
   to see the error, or check that the machine was created from `docker-base` and with
   the two `-v` flags (`smolvm machine status --name <name> --json`).
+- **`start` fails with `no more IRQs are available` / `Cannot initialize a MMIO Fs Device`**:
+  too many `-v` mounts or disks for the VM's virtio IRQ slots. Each directory mount and
+  Docker data disk uses one; drop project `[dev] volumes` or avoid `--docker` on this machine.
 - **`docker run` fails later with overlay errors**: `/var/lib/docker` is not on
   `/dev/vda`; recreate the machine with `newmachine <name> --docker`.
 - **pull/build DNS or TLS failures**: host not in the egress allowlist. Add it with
