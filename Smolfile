@@ -8,16 +8,24 @@ memory = 2048
 
 init = [
   "apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates ripgrep curl vim fd-find && ln -sf /usr/bin/fdfind /usr/local/bin/fd && rm -rf /var/lib/apt/lists/*",
+
   "git config --system --add safe.directory '*'",
-  "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0",
+
+  # pi agent stuff
+  "npm i -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0",
   "mkdir -p /root/.pi/agent/extensions",
   "pi install npm:pi-web-access",
   "pi install npm:@juicesharp/rpiv-ask-user-question",
   "pi install npm:pi-impeccable",
   "pi install npm:pi-subagents",
   "pi install npm:pi-code-render",
+
+  # toolkits and frameworks
   "curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh",
   "mkdir -p /usr/local/lib/curl-impersonate && curl -fsSL https://github.com/lexiforest/curl-impersonate/releases/download/v2.4.2/curl-impersonate-v2.4.2.x86_64-linux-gnu.tar.gz | tar -xz -C /usr/local/lib/curl-impersonate && ln -sf /usr/local/lib/curl-impersonate/curl_chrome146 /usr/local/bin/curl_chrome146 && ln -sf /usr/local/lib/curl-impersonate/curl-impersonate /usr/local/bin/curl-impersonate",
+
+
+  # Git Config
   "git config --global user.name 'MagneticNeedle'",
   "git config --global user.email 'solankivibhakar82@gmail.com'",
   "git config --global gpg.format ssh",
