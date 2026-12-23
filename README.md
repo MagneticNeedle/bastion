@@ -9,6 +9,8 @@ Smolvm project machines built from a shared pi base.
 
 ## newmachine
 
+`newmachine` is stowed from `dotfiles/hosts/dev-linux/bin/.local/bin/newmachine` to `~/.local/bin/newmachine`.
+
 Create and start a project machine from a packed base:
 
 ```bash
@@ -60,7 +62,7 @@ Secrets are attached at create time, so recreate the machine after rotating.
 
 ## Rebuild and recreate
 
-After changing `Smolfile`, back up existing artifacts, rebuild/repack `pi-base` from `Smolfile`, then rebuild `docker-base` from the new `pi-base` (see `DOCKER.md`). Deploy the updated `newmachine` and recreate existing machines from the new packs.
+After changing `Smolfile`, back up existing artifacts, rebuild/repack `pi-base` from `Smolfile`, then rebuild `docker-base` from the new `pi-base` (see `DOCKER.md`). Ensure `newmachine` is stowed from dotfiles (`cd ~/dotfiles && ./install.sh dev-linux`) and recreate existing machines from the new packs.
 
 Recreation is clean: sessions and MCP OAuth are not preserved. Do not restore `sessions/` or `mcp-auth.json`; repeat MCP OAuth when needed.
 
